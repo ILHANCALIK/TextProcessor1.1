@@ -125,6 +125,7 @@ python main.py input.txt \
 
 ### Batch & Performance
 - `--batch`: Enable batch processing mode
+- `--low-memory`: Enable low-memory mode (good for large PDFs 100+ pages)
 
 ### Logging
 - `--log-level`: Set logging level (DEBUG, INFO, WARNING, ERROR, CRITICAL)
@@ -288,6 +289,17 @@ python main.py messy_ocr.txt \
 - Try `--ocr` flag to enable advanced preprocessing
 - Adjust DPI in config.json
 - Check input image quality
+
+### Out of Memory Errors (Large PDFs)
+- Use `--low-memory` flag for PDFs with 100+ pages
+- This processes one page at a time instead of loading all pages
+- Slower but uses 80-90% less RAM
+- Example: `python main.py large.pdf --ocr --low-memory`
+
+### Slow Processing
+- Disable spell checking: `--no-spellcheck`
+- Disable paragraph reconstruction: `--no-paragraphs`
+- For batch jobs, process fewer files at once
 
 ## Contributing
 

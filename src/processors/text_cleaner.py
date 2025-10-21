@@ -20,13 +20,14 @@ class TextCleaner(BaseProcessor):
     Cleans raw text, corrects OCR errors, and handles spell checking.
     """
     
-    def __init__(self, language: str = 'en'):
+    def __init__(self, language: str = 'en', lazy_load: bool = False):
         """
         Initialize the text cleaner.
         
         Args:
             language: Language code for spell checking (e.g., 'en', 'es', 'fr')
                      'auto' is not supported and will default to 'en'
+            lazy_load: If True, don't load spell checker until first use (saves ~50-100MB RAM)
         """
         super().__init__()
         
@@ -36,28 +37,63 @@ class TextCleaner(BaseProcessor):
             
         self.language = language
         self.spell = None
+        self._lazy_load = lazy_load
+        self._spell_initialized = False
         
-        if SPELLCHECK_AVAILABLE:
-            try:
-                self.spell = SpellChecker(language=language)
-                self.log_info(f"Spell checker initialized for language: {language}")
-            except Exception as e:
-                self.log_warning(f"Could not initialize spell checker for language '{language}': {e}")
-                # Try falling back to English
-                if language != 'en':
-                    try:
-                        self.spell = SpellChecker(language='en')
-                        self.log_info("Falling back to English spell checker")
-                    except Exception as fallback_e:
-                        self.log_error(f"Spell checker initialization failed: {fallback_e}")
-                        self.spell = None
-                else:
-                    self.spell = None
+        if not lazy_load:
+            self._initialize_spell_checker()
         else:
-            self.log_warning(
-                "pyspellchecker not installed. Spell checking disabled.\n"
-                "Install with: pip install pyspellchecker"
-            )
+            self.log_debug("Spell checker will be loaded on first use (lazy loading enabled)")
+    
+    def _initialize_spell_checker(self) -> None:
+        """
+        Initialize the spell checker (called lazily if lazy_load=True).
+        """
+        if self._spell_initialized or not SPELLCHECK_AVAILABLE:
+            return
+        
+        try:
+            self.spell = SpellChecker(language=self.language)
+            self.log_info(f"Spell checker initialized for language: {self.language}")
+            self._spell_initialized = True
+        except Exception as e:
+            self.log_warning(f"Could not initialize spell checker for language '{self.language}': {e}")
+            # Try falling back to English
+            if self.language != 'en':
+                try:
+                    self.spell = SpellChecker(language='en')
+                    self.log_info("Falling back to English spell checker")
+                    self._spell_initialized = True
+                except Exception as fallback_e:
+                    self.log_error(f"Spell checker initialization failed: {fallback_e}")
+                    self.spell = None
+            else:
+                self.spell = None
+    
+    def __init__(self, language: str = 'en', lazy_load: bool = False):
+        """
+        Initialize the text cleaner.
+        
+        Args:
+            language: Language code for spell checking (e.g., 'en', 'es', 'fr')
+                     'auto' is not supported and will default to 'en'
+            lazy_load: If True, don't load spell checker until first use (saves ~50-100MB RAM)
+        """
+        super().__init__()
+        
+        # Map 'auto' or unsupported languages to 'en' for spell checker
+        if language == 'auto' or not language:
+            language = 'en'
+            
+        self.language = language
+        self.spell = None
+        self._lazy_load = lazy_load
+        self._spell_initialized = False
+        
+        if not lazy_load:
+            self._initialize_spell_checker()
+        else:
+            self.log_debug("Spell checker will be loaded on first use (lazy loading enabled)")
         
         # OCR corrections dictionary
         self.ocr_corrections = {
@@ -127,6 +163,10 @@ class TextCleaner(BaseProcessor):
         Returns:
             Cleaned and spell-checked text
         """
+        # Lazy load spell checker if needed
+        if self._lazy_load and not self._spell_initialized:
+            self._initialize_spell_checker()
+        
         if not self.spell:
             self.log_warning("Spell checker not available, using basic cleaning")
             return self.clean_text_basic(raw_text)

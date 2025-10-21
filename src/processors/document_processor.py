@@ -48,7 +48,8 @@ class DocumentProcessor(BaseProcessor):
         languages: Optional[List[str]] = None,
         enable_spellcheck: Optional[bool] = None,
         rebuild_paragraphs: Optional[bool] = None,
-        process_sanskrit: Optional[bool] = None
+        process_sanskrit: Optional[bool] = None,
+        low_memory: Optional[bool] = None
     ):
         """
         Initialize the document processor.
@@ -58,6 +59,7 @@ class DocumentProcessor(BaseProcessor):
             enable_spellcheck: Enable spell checking (default: from config)
             rebuild_paragraphs: Enable paragraph reconstruction (default: from config)
             process_sanskrit: Enable Sanskrit/Greek processing (default: from config)
+            low_memory: Enable low-memory mode (slower but uses less RAM, default: from config)
         """
         super().__init__()
         
@@ -77,7 +79,16 @@ class DocumentProcessor(BaseProcessor):
             'auto': 'en',  # Translation 'auto' detection not applicable to spell checking
         }
         spell_lang = spell_lang_map.get(lang_code, 'en')
-        self.text_cleaner = TextCleaner(language=spell_lang)
+        
+        # Determine if we should use low-memory mode
+        self.low_memory = (
+            low_memory
+            if low_memory is not None
+            else config.get('performance', 'low_memory_mode', False)
+        )
+        
+        # Use lazy loading for spell checker in low-memory mode
+        self.text_cleaner = TextCleaner(language=spell_lang, lazy_load=self.low_memory)
         
         self.transliteration_processor = TransliterationProcessor()
         
@@ -141,10 +152,10 @@ class DocumentProcessor(BaseProcessor):
         Returns:
             Extracted text
         """
-        self.log_info(f"Processing PDF: {pdf_path} (OCR: {use_ocr})")
+        self.log_info(f"Processing PDF: {pdf_path} (OCR: {use_ocr}, low_memory: {self.low_memory})")
         
         if use_ocr:
-            return self.ocr_processor.ocr_pdf(pdf_path)
+            return self.ocr_processor.ocr_pdf(pdf_path, low_memory=self.low_memory)
         else:
             if not PYPDF_AVAILABLE:
                 self.log_error("pypdf not available. Cannot extract PDF text.")

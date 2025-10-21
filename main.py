@@ -125,6 +125,13 @@ Examples:
         help='Enable batch processing mode for multiple files'
     )
     
+    # Performance
+    parser.add_argument(
+        '--low-memory',
+        action='store_true',
+        help='Enable low-memory mode (slower but uses less RAM, good for large PDFs)'
+    )
+    
     # Logging
     parser.add_argument(
         '--log-level',
@@ -318,7 +325,8 @@ def main() -> int:
             languages=ocr_languages,
             enable_spellcheck=not args.no_spellcheck,
             rebuild_paragraphs=not args.no_paragraphs,
-            process_sanskrit=not args.no_sanskrit
+            process_sanskrit=not args.no_sanskrit,
+            low_memory=args.low_memory
         )
         
         # Process files

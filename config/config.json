@@ -34,6 +34,7 @@
   "performance": {
     "enable_progress_bars": true,
     "batch_processing_enabled": true,
-    "max_workers": 4
+    "max_workers": 4,
+    "low_memory_mode": false
   }
 }

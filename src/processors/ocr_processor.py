@@ -251,7 +251,8 @@ class OCRProcessor(BaseProcessor):
     def ocr_pdf(
         self, 
         pdf_path: str, 
-        use_preprocessing: Optional[bool] = None
+        use_preprocessing: Optional[bool] = None,
+        low_memory: bool = False
     ) -> str:
         """
         Perform OCR on a PDF file, page by page.
@@ -259,6 +260,7 @@ class OCRProcessor(BaseProcessor):
         Args:
             pdf_path: Path to PDF file
             use_preprocessing: Whether to use advanced preprocessing (default: from config)
+            low_memory: If True, process one page at a time to save memory (slower but uses less RAM)
             
         Returns:
             Extracted text from all pages
@@ -270,29 +272,89 @@ class OCRProcessor(BaseProcessor):
         if use_preprocessing is None:
             use_preprocessing = self.preprocessing_enabled
         
-        self.log_info(f"Starting OCR for {pdf_path}")
+        self.log_info(f"Starting OCR for {pdf_path} (low_memory={low_memory})")
         
         try:
-            # Convert PDF to images
-            images = pdf2image.convert_from_path(pdf_path)
+            # Get page count first
+            from pypdf import PdfReader
+            try:
+                with open(pdf_path, 'rb') as f:
+                    reader = PdfReader(f)
+                    page_count = len(reader.pages)
+            except:
+                # Fallback: convert all pages to get count
+                images = pdf2image.convert_from_path(pdf_path)
+                page_count = len(images)
+                if not low_memory:
+                    # Process all at once if already loaded
+                    return self._ocr_images_batch(images, use_preprocessing)
+                # Otherwise continue with page-by-page
+                del images
+            
             full_text = ""
             lang_str = '+'.join(self.languages)
             
-            for i, image in enumerate(images):
-                self.log_info(f"Processing page {i + 1}/{len(images)}")
-                
-                if use_preprocessing:
-                    self.log_debug("Applying advanced image preprocessing")
-                    processed_image = self.preprocess_image_advanced(image)
-                else:
-                    processed_image = image
-                
-                text = self.run_ocr_with_fallback(processed_image, lang_str)
-                # Separate pages with double newlines to allow paragraph reconstruction
-                full_text += text + "\n\n"
+            if low_memory:
+                # Process one page at a time to minimize memory usage
+                for page_num in range(1, page_count + 1):
+                    self.log_info(f"Processing page {page_num}/{page_count}")
+                    
+                    # Convert only this page
+                    images = pdf2image.convert_from_path(
+                        pdf_path,
+                        first_page=page_num,
+                        last_page=page_num
+                    )
+                    
+                    if images:
+                        image = images[0]
+                        
+                        if use_preprocessing:
+                            self.log_debug("Applying advanced image preprocessing")
+                            processed_image = self.preprocess_image_advanced(image)
+                        else:
+                            processed_image = image
+                        
+                        text = self.run_ocr_with_fallback(processed_image, lang_str)
+                        full_text += text + "\n\n"
+                        
+                        # Explicitly free memory
+                        del image, processed_image, images
+            else:
+                # Load all pages at once (faster but uses more memory)
+                images = pdf2image.convert_from_path(pdf_path)
+                full_text = self._ocr_images_batch(images, use_preprocessing)
             
             self.log_info("OCR completed successfully")
             return full_text
         except Exception as e:
             self.log_error(f"Error during PDF OCR: {e}", exc_info=True)
             return ""
+    
+    def _ocr_images_batch(self, images: List, use_preprocessing: bool) -> str:
+        """
+        Process a list of images with OCR.
+        
+        Args:
+            images: List of PIL images
+            use_preprocessing: Whether to apply preprocessing
+            
+        Returns:
+            Extracted text from all images
+        """
+        full_text = ""
+        lang_str = '+'.join(self.languages)
+        
+        for i, image in enumerate(images):
+            self.log_info(f"Processing page {i + 1}/{len(images)}")
+            
+            if use_preprocessing:
+                self.log_debug("Applying advanced image preprocessing")
+                processed_image = self.preprocess_image_advanced(image)
+            else:
+                processed_image = image
+            
+            text = self.run_ocr_with_fallback(processed_image, lang_str)
+            full_text += text + "\n\n"
+        
+        return full_text
