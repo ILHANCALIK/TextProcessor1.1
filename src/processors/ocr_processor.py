@@ -46,10 +46,26 @@ class OCRProcessor(BaseProcessor):
         
         Args:
             languages: List of language codes for OCR (e.g., ['tur', 'eng'])
+                      'auto' is not a valid Tesseract language and will be filtered out
         """
         super().__init__()
         
-        self.languages = languages or config.get('ocr', 'default_languages', ['eng'])
+        # Get languages, filtering out invalid codes like 'auto'
+        input_languages = languages or config.get('ocr', 'default_languages', ['eng'])
+        
+        # Filter out 'auto' and other non-Tesseract language codes
+        # 'auto' is for translation, not OCR
+        valid_languages = [lang for lang in input_languages if lang not in ['auto', '']]
+        
+        # If all languages were filtered out, default to English
+        self.languages = valid_languages if valid_languages else ['eng']
+        
+        if languages and len(valid_languages) < len(input_languages):
+            filtered = set(input_languages) - set(valid_languages)
+            self.log_warning(
+                f"Filtered out invalid OCR language codes: {filtered}. "
+                f"Using: {self.languages}"
+            )
         self.preprocessing_enabled = config.get('ocr', 'preprocessing_enabled', True)
         self.tesseract_psm = config.get('ocr', 'tesseract_psm', 4)
         self.tesseract_oem = config.get('ocr', 'tesseract_oem', 3)

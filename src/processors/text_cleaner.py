@@ -25,10 +25,15 @@ class TextCleaner(BaseProcessor):
         Initialize the text cleaner.
         
         Args:
-            language: Language code for spell checking
+            language: Language code for spell checking (e.g., 'en', 'es', 'fr')
+                     'auto' is not supported and will default to 'en'
         """
         super().__init__()
         
+        # Map 'auto' or unsupported languages to 'en' for spell checker
+        if language == 'auto' or not language:
+            language = 'en'
+            
         self.language = language
         self.spell = None
         
@@ -37,8 +42,17 @@ class TextCleaner(BaseProcessor):
                 self.spell = SpellChecker(language=language)
                 self.log_info(f"Spell checker initialized for language: {language}")
             except Exception as e:
-                self.log_error(f"Error initializing spell checker: {e}", exc_info=True)
-                self.spell = None
+                self.log_warning(f"Could not initialize spell checker for language '{language}': {e}")
+                # Try falling back to English
+                if language != 'en':
+                    try:
+                        self.spell = SpellChecker(language='en')
+                        self.log_info("Falling back to English spell checker")
+                    except Exception as fallback_e:
+                        self.log_error(f"Spell checker initialization failed: {fallback_e}")
+                        self.spell = None
+                else:
+                    self.spell = None
         else:
             self.log_warning(
                 "pyspellchecker not installed. Spell checking disabled.\n"

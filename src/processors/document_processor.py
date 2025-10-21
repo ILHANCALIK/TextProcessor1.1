@@ -64,8 +64,20 @@ class DocumentProcessor(BaseProcessor):
         # Initialize sub-processors
         self.ocr_processor = OCRProcessor(languages)
         
+        # Map OCR language codes to spell checker language codes
+        # Spell checker uses 2-letter codes, OCR uses 3-letter codes
         lang_code = languages[0] if languages else 'en'
-        self.text_cleaner = TextCleaner(language=lang_code)
+        spell_lang_map = {
+            'eng': 'en',
+            'tur': 'en',  # Turkish not supported by pyspellchecker, use English
+            'fra': 'fr',
+            'deu': 'de',
+            'spa': 'es',
+            'por': 'pt',
+            'auto': 'en',  # Translation 'auto' detection not applicable to spell checking
+        }
+        spell_lang = spell_lang_map.get(lang_code, 'en')
+        self.text_cleaner = TextCleaner(language=spell_lang)
         
         self.transliteration_processor = TransliterationProcessor()
         

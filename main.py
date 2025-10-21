@@ -309,9 +309,13 @@ def main() -> int:
         print()
     
     try:
-        # Initialize processor
+        # Get OCR languages from config (not translation languages)
+        from src.config import config
+        ocr_languages = config.get('ocr', 'default_languages', ['eng'])
+        
+        # Initialize processor with OCR languages, not translation languages
         processor = DocumentProcessor(
-            languages=[args.source_lang, args.target_lang],
+            languages=ocr_languages,
             enable_spellcheck=not args.no_spellcheck,
             rebuild_paragraphs=not args.no_paragraphs,
             process_sanskrit=not args.no_sanskrit
