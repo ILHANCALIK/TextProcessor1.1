@@ -1,0 +1,39 @@
+{
+  "general": {
+    "default_source_lang": "auto",
+    "default_target_lang": "en",
+    "output_directory": "output",
+    "log_directory": "logs"
+  },
+  "ocr": {
+    "default_languages": ["eng"],
+    "preprocessing_enabled": false,
+    "tesseract_psm": 3,
+    "tesseract_oem": 3,
+    "fallback_psm": 1,
+    "dpi": 300
+  },
+  "text_processing": {
+    "enable_spellcheck": true,
+    "rebuild_paragraphs": true,
+    "process_sanskrit": true,
+    "enable_greek_processing": true,
+    "normalize_unicode": true
+  },
+  "translation": {
+    "chunk_size": 4500,
+    "preserve_sanskrit_terms": true,
+    "add_term_explanations": true
+  },
+  "logging": {
+    "level": "INFO",
+    "format": "%(asctime)s - %(name)s - %(levelname)s - %(message)s",
+    "max_file_size_mb": 10,
+    "backup_count": 5
+  },
+  "performance": {
+    "enable_progress_bars": true,
+    "batch_processing_enabled": true,
+    "max_workers": 4
+  }
+}
